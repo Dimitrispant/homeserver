@@ -16,3 +16,6 @@ layout:
   System:
     style: row
     columns: 3
+  Downloads:
+    style: row
+    columns: 3

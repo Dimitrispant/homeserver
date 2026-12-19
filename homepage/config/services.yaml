@@ -1,6 +1,6 @@
 # Tiles on your dashboard. Save the file and the page updates by itself.
-# {{HOMEPAGE_VAR_...}} values come from the .env file (see docker-compose.yml).
-# Tiles whose key isn't filled in yet show an "API Error" until you do step 6.
+# Values like {{HOMEPAGE_VAR_PI_IP}} come from the .env file (see docker-compose.yml).
+# Tiles whose key isn't filled in yet show an "API Error" until README step 8.
 
 - Media:
     - Plex:
@@ -81,3 +81,27 @@
         description: This dashboard
         server: my-docker
         container: homepage
+
+- Downloads:
+    - qBittorrent:
+        icon: qbittorrent.png
+        href: "http://{{HOMEPAGE_VAR_PI_IP}}:8090"
+        description: Torrent downloads
+        server: my-docker
+        container: qbittorrent
+        widget:
+          type: qbittorrent
+          url: http://qbittorrent:8090
+          key: "{{HOMEPAGE_VAR_QBIT_KEY}}"
+          enableLeechProgress: true
+
+    - Prowlarr:
+        icon: prowlarr.png
+        href: "http://{{HOMEPAGE_VAR_PI_IP}}:9696"
+        description: Search all your trackers
+        server: my-docker
+        container: prowlarr
+        widget:
+          type: prowlarr
+          url: http://prowlarr:9696
+          key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
