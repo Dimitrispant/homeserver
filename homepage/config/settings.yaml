@@ -1,0 +1,18 @@
+# Look and feel of the dashboard. More options: https://gethomepage.dev/configs/settings/
+
+title: Home Server
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot      # small green/red dot instead of text
+
+layout:
+  Media:
+    style: row
+    columns: 3
+  Network:
+    style: row
+    columns: 3
+  System:
+    style: row
+    columns: 3

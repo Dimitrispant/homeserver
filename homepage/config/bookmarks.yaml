@@ -1,0 +1,9 @@
+# Optional links shown under your apps. To add your router's admin page:
+# delete the [] line, delete the "# " at the start of the 4 lines below,
+# and change the address to your router's.
+[]
+
+# - Links:
+#     - Router:
+#         - icon: mdi-router-wireless
+#           href: http://192.168.1.1

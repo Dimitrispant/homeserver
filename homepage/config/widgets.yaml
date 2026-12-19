@@ -1,0 +1,24 @@
+# The info bar at the top of the dashboard.
+
+- resources:
+    label: Raspberry Pi
+    cpu: true
+    memory: true
+    cputemp: true      # may stay empty on some setups
+    tempmax: 85        # the Pi 4 starts slowing itself down around 80-85 °C
+    units: metric
+    uptime: true
+
+- resources:
+    label: Storage
+    disk:
+      - /            # SD card / system drive
+      - /mnt/media   # your shared media folder (SHARE_PATH)
+
+- datetime:
+    text_size: xl
+    locale: en-GB
+    format:
+      dateStyle: long
+      timeStyle: short
+      hourCycle: h23

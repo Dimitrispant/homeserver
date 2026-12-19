@@ -1,0 +1,83 @@
+# Tiles on your dashboard. Save the file and the page updates by itself.
+# {{HOMEPAGE_VAR_...}} values come from the .env file (see docker-compose.yml).
+# Tiles whose key isn't filled in yet show an "API Error" until you do step 6.
+
+- Media:
+    - Plex:
+        icon: plex.png
+        href: "http://{{HOMEPAGE_VAR_PI_IP}}:32400/web"
+        description: Movies and TV
+        siteMonitor: "http://{{HOMEPAGE_VAR_PI_IP}}:32400/identity"
+
+    - Tautulli:
+        icon: tautulli.png
+        href: "http://{{HOMEPAGE_VAR_PI_IP}}:8181"
+        description: Who is watching what
+        server: my-docker
+        container: tautulli
+        widget:
+          type: tautulli
+          url: http://tautulli:8181
+          key: "{{HOMEPAGE_VAR_TAUTULLI_KEY}}"
+          enableUser: true
+
+    - Network share:
+        icon: mdi-folder-network
+        description: '\\{{HOMEPAGE_VAR_PI_IP}}\{{HOMEPAGE_VAR_SHARE_NAME}}'
+        server: my-docker
+        container: samba
+
+- Network:
+    - Pi-hole:
+        icon: pi-hole.png
+        href: "http://{{HOMEPAGE_VAR_PI_IP}}:8080/admin"
+        description: Ad blocker for the whole house
+        server: my-docker
+        container: pihole
+        widget:
+          type: pihole
+          url: http://pihole
+          version: 6
+          key: "{{HOMEPAGE_VAR_PIHOLE_PASSWORD}}"
+
+    - NetAlertX:
+        icon: netalertx.png
+        href: "http://{{HOMEPAGE_VAR_PI_IP}}:20211"
+        description: Devices on my network
+        server: my-docker
+        container: netalertx
+        widget:
+          type: netalertx
+          url: "http://{{HOMEPAGE_VAR_PI_IP}}:20212"
+          version: 2
+          key: "{{HOMEPAGE_VAR_NETALERTX_TOKEN}}"
+
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        href: "http://{{HOMEPAGE_VAR_PI_IP}}:3001"
+        description: Alerts when something goes down
+        server: my-docker
+        container: uptime-kuma
+        widget:
+          type: uptimekuma
+          url: http://uptime-kuma:3001
+          slug: home
+
+- System:
+    - Portainer:
+        icon: portainer.png
+        href: "https://{{HOMEPAGE_VAR_PI_IP}}:9443"
+        description: Manage the containers
+        server: my-docker
+        container: portainer
+        widget:
+          type: portainer
+          url: https://portainer:9443
+          env: "{{HOMEPAGE_VAR_PORTAINER_ENV}}"
+          key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+
+    - Homepage:
+        icon: homepage.png
+        description: This dashboard
+        server: my-docker
+        container: homepage
