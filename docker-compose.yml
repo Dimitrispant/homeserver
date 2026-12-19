@@ -1,9 +1,11 @@
 # ─────────────────────────────────────────────────────────────────────────────
-#  Home server for Raspberry Pi 4 (64-bit Raspberry Pi OS)
-#  Pi-hole · Tautulli · Samba · Homepage · Uptime Kuma · Portainer · NetAlertX
+#  Home server for Raspberry Pi 4 (64-bit Raspberry Pi OS), next to Plex
+#  Pi-hole · Tautulli · Samba · Homepage · Uptime Kuma · Portainer
+#  NetAlertX · qBittorrent · Prowlarr
 #
-#  Your personal settings (IP, passwords, folders) live in the .env file
-#  next to this one, so you normally don't need to edit this file.
+#  Your personal settings (IP, passwords, folders, keys) live in the .env file
+#  next to this one (copy .env.example to .env). You normally don't need to
+#  edit this file.
 #
 #  Start or update everything:   docker compose up -d
 #  See what's running:           docker compose ps
@@ -99,6 +101,8 @@ services:
       HOMEPAGE_VAR_PORTAINER_KEY: "${PORTAINER_API_KEY:-}"
       HOMEPAGE_VAR_PORTAINER_ENV: "${PORTAINER_ENV_ID:-1}"
       HOMEPAGE_VAR_NETALERTX_TOKEN: "${NETALERTX_API_TOKEN:-}"
+      HOMEPAGE_VAR_QBIT_KEY: "${QBIT_API_KEY:-}"
+      HOMEPAGE_VAR_PROWLARR_KEY: "${PROWLARR_API_KEY:-}"
     restart: unless-stopped
     logging: *logging
 
@@ -130,7 +134,8 @@ services:
   # ── NetAlertX: lists every device on your network, alerts on new ones ────
   #    http://<PI_IP>:20211
   #    Uses the Pi's own network directly so it can scan the LAN; that's why
-  #    it has no "ports:" section.
+  #    it has no "ports:" section. (The upstream example also sets net.*
+  #    sysctls, which Docker refuses with host networking, so they're left out.)
   netalertx:
     image: ghcr.io/netalertx/netalertx:latest
     container_name: netalertx
@@ -154,6 +159,43 @@ services:
       LISTEN_ADDR: "0.0.0.0"
       PORT: "20211"          # web page
       GRAPHQL_PORT: "20212"  # API (used by the dashboard tile)
+    restart: unless-stopped
+    logging: *logging
+
+  # ── qBittorrent: downloads torrents to <SHARE_PATH>/Downloads ────────────
+  #    http://<PI_IP>:8090   (8080 is already used by Pi-hole)
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      PUID: "${PUID}"
+      PGID: "${PGID}"
+      TZ: "${TZ}"
+      WEBUI_PORT: "8090"        # must match the port mapping below
+      TORRENTING_PORT: "6881"   # must match the port mappings below
+    volumes:
+      - ./qbittorrent:/config
+      - "${SHARE_PATH}/Downloads:/downloads"
+    ports:
+      - "8090:8090"
+      - "6881:6881"
+      - "6881:6881/udp"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Prowlarr: search all your trackers in one place ──────────────────────
+  #    http://<PI_IP>:9696   (sends what you pick straight to qBittorrent)
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      PUID: "${PUID}"
+      PGID: "${PGID}"
+      TZ: "${TZ}"
+    volumes:
+      - ./prowlarr:/config
+    ports:
+      - "9696:9696"
     restart: unless-stopped
     logging: *logging
 
