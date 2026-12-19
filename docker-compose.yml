@@ -1,0 +1,161 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Home server for Raspberry Pi 4 (64-bit Raspberry Pi OS)
+#  Pi-hole · Tautulli · Samba · Homepage · Uptime Kuma · Portainer · NetAlertX
+#
+#  Your personal settings (IP, passwords, folders) live in the .env file
+#  next to this one, so you normally don't need to edit this file.
+#
+#  Start or update everything:   docker compose up -d
+#  See what's running:           docker compose ps
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: homeserver
+
+# Keep each app's log small so it can't fill up the SD card.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  # ── Pi-hole: blocks ads and trackers for every device in the house ────────
+  #    Admin page: http://<PI_IP>:8080/admin
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    ports:
+      - "53:53/tcp"      # DNS
+      - "53:53/udp"      # DNS
+      - "8080:80/tcp"    # web admin (8080 keeps port 80 free for later)
+    environment:
+      TZ: "${TZ}"
+      FTLCONF_webserver_api_password: "${PIHOLE_PASSWORD}"
+      FTLCONF_dns_upstreams: "${PIHOLE_DNS}"
+      FTLCONF_dns_listeningMode: "ALL"   # required with Docker's normal network mode
+    volumes:
+      - ./pihole:/etc/pihole
+    cap_add:
+      - SYS_TIME    # lets Pi-hole keep the clock in sync (official recommendation)
+      - SYS_NICE    # gives Pi-hole a little more priority when the Pi is busy
+      # - NET_ADMIN # only needed if Pi-hole becomes your DHCP server
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Tautulli: who is watching what on Plex, history and notifications ────
+  #    http://<PI_IP>:8181
+  tautulli:
+    image: lscr.io/linuxserver/tautulli:latest
+    container_name: tautulli
+    environment:
+      PUID: "${PUID}"
+      PGID: "${PGID}"
+      TZ: "${TZ}"
+    volumes:
+      - ./tautulli:/config
+    ports:
+      - "8181:8181"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Samba: a network folder you can open from Windows, Mac or phones ─────
+  #    Windows: \\<PI_IP>\<SAMBA_SHARE_NAME>     Mac: smb://<PI_IP>/<SAMBA_SHARE_NAME>
+  #    Files you copy in get the same owner as the shared folder itself.
+  samba:
+    image: dockurr/samba:latest
+    container_name: samba
+    environment:
+      NAME: "${SAMBA_SHARE_NAME}"
+      USER: "${SAMBA_USER}"
+      PASS: "${SAMBA_PASSWORD}"
+    volumes:
+      - "${SHARE_PATH}:/shared"
+    ports:
+      - "445:445"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Homepage: one start page with links and live status for everything ──
+  #    http://<PI_IP>:3000
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./homepage/config:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # shows whether each app is running
+      - "${SHARE_PATH}:/mnt/media:ro"                  # shows free space on your media drive
+    environment:
+      # Addresses you may open the dashboard from (comma-separated, no spaces).
+      # Add more if needed, e.g. "${PI_IP}:3000,raspberrypi.local:3000"
+      HOMEPAGE_ALLOWED_HOSTS: "${PI_IP}:3000"
+      # Values the dashboard config can use as {{HOMEPAGE_VAR_...}}
+      HOMEPAGE_VAR_PI_IP: "${PI_IP}"
+      HOMEPAGE_VAR_SHARE_NAME: "${SAMBA_SHARE_NAME}"
+      HOMEPAGE_VAR_PIHOLE_PASSWORD: "${PIHOLE_PASSWORD}"
+      HOMEPAGE_VAR_TAUTULLI_KEY: "${TAUTULLI_API_KEY:-}"
+      HOMEPAGE_VAR_PORTAINER_KEY: "${PORTAINER_API_KEY:-}"
+      HOMEPAGE_VAR_PORTAINER_ENV: "${PORTAINER_ENV_ID:-1}"
+      HOMEPAGE_VAR_NETALERTX_TOKEN: "${NETALERTX_API_TOKEN:-}"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Uptime Kuma: checks your apps and devices and alerts you if one fails
+  #    http://<PI_IP>:3001
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    volumes:
+      - ./uptime-kuma:/app/data
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Portainer: manage all these containers from your browser ─────────────
+  #    https://<PI_IP>:9443   (note the httpS)
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./portainer:/data
+    ports:
+      - "9443:9443"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── NetAlertX: lists every device on your network, alerts on new ones ────
+  #    http://<PI_IP>:20211
+  #    Uses the Pi's own network directly so it can scan the LAN; that's why
+  #    it has no "ports:" section.
+  netalertx:
+    image: ghcr.io/netalertx/netalertx:latest
+    container_name: netalertx
+    network_mode: host
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN          # network scanning (arp-scan, nmap)
+      - NET_RAW            # network scanning
+      - NET_BIND_SERVICE   # name lookups on low ports
+      - CHOWN              # startup fixes file ownership, then...
+      - SETUID             # ...switches to its own
+      - SETGID             #    non-root user
+    volumes:
+      - netalertx_data:/data                 # settings + device database
+      - /etc/localtime:/etc/localtime:ro     # same clock as the Pi
+    tmpfs:
+      - "/tmp:uid=20211,gid=20211,mode=1700,rw,noexec,nosuid,nodev,async,noatime,nodiratime"
+    environment:
+      LISTEN_ADDR: "0.0.0.0"
+      PORT: "20211"          # web page
+      GRAPHQL_PORT: "20212"  # API (used by the dashboard tile)
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  netalertx_data:
